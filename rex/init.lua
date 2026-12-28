@@ -32,44 +32,16 @@ if HOME:match("^/home/") then
 end
 
 -- git follows the ~/.config/rex link into the dotfiles checkout, wherever it
--- was cloned. A copy synced from the devbox is uncommitted, so it is dropped
--- first: the pull brings whatever of it was merged.
+-- was cloned.
 rex.action{
   name = "pull_dotfiles",
   title = "Pull Dotfiles",
   description = "Fast-forward the dotfiles checkout, then reload this config.",
   category = "Dotfiles",
   run = function(ctx, args)
-    run({ "git", "checkout", "--", "." }, { cwd = REX_DIR, timeout = 10 })
     local out = run({ "git", "pull", "--ff-only" }, { cwd = REX_DIR, timeout = 30 })
     rex.client.queue("client.config.reload")
     return { output = out }
-  end,
-}
-
--- For trying a change before it is committed: copies the devbox's live Rex
--- config over this machine's copy. The ssh name is kept outside the dotfiles,
--- because it differs per machine.
-local DEVBOX_FILE = HOME .. "/.config/rex-devbox"
-
-rex.action{
-  name = "sync_rex_from_devbox",
-  title = "Sync Rex Config from Devbox",
-  description = "Copy the devbox's uncommitted Rex config here and reload. Pull Dotfiles undoes it.",
-  category = "Dotfiles",
-  run = function(ctx, args)
-    if HOME:match("^/home/") then error("Run this from the Mac", 0) end
-    local host
-    local f = io.open(DEVBOX_FILE, "r")
-    if f then host = (f:read("*l") or ""):match("^%s*(%S+)"); f:close() end
-    if host == nil then
-      host = rex.ui.input{ title = "Devbox ssh host", placeholder = "the name you pass to ssh" }
-      if host == nil or host == "" then return end
-      f = assert(io.open(DEVBOX_FILE, "w")); f:write(host, "\n"); f:close()
-    end
-    run({ "scp", "-q", host .. ":.config/rex/*.lua", REX_DIR .. "/" }, { timeout = 30 })
-    rex.client.queue("client.config.reload")
-    return { host = host }
   end,
 }
 

@@ -141,7 +141,7 @@ else
 fi
 
 # link Rex's config directory. Rex for Mac only runs key bindings and actions
-# from the Mac's own config, so the Mac and the devbox load the same files.
+# from the Mac's own config, never a remote host's, so every machine loads these files.
 echo -e "\n${BOLD}Linking Rex config...${NORMAL}"
 mkdir -p ~/.config
 if [ -d ~/.config/rex ] && ! [ -L ~/.config/rex ]; then
