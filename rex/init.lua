@@ -32,30 +32,30 @@ if HOME:match("^/home/") then
 end
 
 -- git follows the ~/.config/rex link into the dotfiles checkout, wherever it
--- was cloned.
+-- was cloned. A copy synced from the devbox is uncommitted, so it is dropped
+-- first: the pull brings whatever of it was merged.
 rex.action{
   name = "pull_dotfiles",
   title = "Pull Dotfiles",
   description = "Fast-forward the dotfiles checkout, then reload this config.",
   category = "Dotfiles",
   run = function(ctx, args)
+    run({ "git", "checkout", "--", "." }, { cwd = REX_DIR, timeout = 10 })
     local out = run({ "git", "pull", "--ff-only" }, { cwd = REX_DIR, timeout = 30 })
     rex.client.queue("client.config.reload")
     return { output = out }
   end,
 }
 
--- Config that doesn't belong in the dotfiles, such as work-specific actions,
--- lives in ~/.config/rex-work/init.lua on the devbox. This action copies that
--- folder to this machine. The ssh name is kept outside the dotfiles, because
--- it differs per machine.
-local WORK_DIR = HOME .. "/.config/rex-work"
+-- For trying a change before it is committed: copies the devbox's live Rex
+-- config over this machine's copy. The ssh name is kept outside the dotfiles,
+-- because it differs per machine.
 local DEVBOX_FILE = HOME .. "/.config/rex-devbox"
 
 rex.action{
   name = "sync_rex_from_devbox",
   title = "Sync Rex Config from Devbox",
-  description = "Copy ~/.config/rex-work from the devbox here and reload.",
+  description = "Copy the devbox's uncommitted Rex config here and reload. Pull Dotfiles undoes it.",
   category = "Dotfiles",
   run = function(ctx, args)
     if HOME:match("^/home/") then error("Run this from the Mac", 0) end
@@ -67,16 +67,17 @@ rex.action{
       if host == nil or host == "" then return end
       f = assert(io.open(DEVBOX_FILE, "w")); f:write(host, "\n"); f:close()
     end
-    run({ "mkdir", "-p", WORK_DIR })
-    run({ "scp", "-q", host .. ":.config/rex-work/*.lua", WORK_DIR .. "/" }, { timeout = 30 })
+    run({ "scp", "-q", host .. ":.config/rex/*.lua", REX_DIR .. "/" }, { timeout = 30 })
     rex.client.queue("client.config.reload")
     return { host = host }
   end,
 }
 
-local work = WORK_DIR .. "/init.lua"
-local f = io.open(work, "r")
+-- A fork of these dotfiles adds its own config in rex/local.lua, next to
+-- this file.
+local here = debug.getinfo(1, "S").source:match("^@?(.*/)") or (REX_DIR .. "/")
+local f = io.open(here .. "local.lua", "r")
 if f then
   f:close()
-  dofile(work)
+  require("local")
 end
