@@ -73,11 +73,10 @@ rex.action{
   end,
 }
 
--- A fork of these dotfiles adds its own config in rex/local.lua, next to
--- this file.
+-- Work machines add their own config in rex/work.lua, next to this file.
 local here = debug.getinfo(1, "S").source:match("^@?(.*/)") or (REX_DIR .. "/")
-local f = io.open(here .. "local.lua", "r")
+local f = io.open(here .. "work.lua", "r")
 if f then
   f:close()
-  require("local")
+  require("work")
 end
