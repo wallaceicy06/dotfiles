@@ -140,6 +140,22 @@ else
     echo -e "${BROWN}Claude settings already linked.${NC}"
 fi
 
+# link Rex's config directory. Rex for Mac only runs key bindings and actions
+# from the Mac's own config, never a remote host's, so every machine loads these files.
+echo -e "\n${BOLD}Linking Rex config...${NORMAL}"
+mkdir -p ~/.config
+if [ -d ~/.config/rex ] && ! [ -L ~/.config/rex ]; then
+    echo "~/.config/rex -> ~/.dotfiles_old/rex"
+    rm -rf ~/.dotfiles_old/rex
+    mv ~/.config/rex ~/.dotfiles_old/rex
+fi
+if ! [ -L ~/.config/rex ]; then
+    echo "~/.config/rex -> $dir/rex"
+    ln -s "$dir"/rex ~/.config/rex
+else
+    echo -e "${BROWN}Rex config already linked.${NC}"
+fi
+
 # if vim-plug is not installed, then install it.
 echo -e "\n${BOLD}Installing vim-plug...${NORMAL}"
 if ! [ -f ~/.vim/autoload/plug.vim ]; then
