@@ -1,4 +1,4 @@
--- Rex config, shared by the Mac and the devbox: ~/.config/rex links here.
+-- Rex config, shared by every machine: ~/.config/rex links here.
 -- Rex for Mac runs actions and key bindings from the Mac's own config, never
 -- from the remote host's, so both machines load this same file.
 
@@ -25,31 +25,37 @@ local function run(argv, opts)
   return r.stdout
 end
 
+-- Restart Claude Code with `claude --resume` when a Linux server restores a
+-- session, such as after a remote workspace stops and comes back.
+if HOME:match("^/home/") then
+  rex.set("resume.trust.claude.dir", "~")
+end
+
 -- git follows the ~/.config/rex link into the dotfiles checkout, wherever it
--- was cloned. A copy synced from the devbox is uncommitted, so it is dropped
--- first: the pull brings whatever of it was merged.
+-- was cloned.
 rex.action{
   name = "pull_dotfiles",
   title = "Pull Dotfiles",
   description = "Fast-forward the dotfiles checkout, then reload this config.",
   category = "Dotfiles",
   run = function(ctx, args)
-    run({ "git", "checkout", "--", "." }, { cwd = REX_DIR, timeout = 10 })
     local out = run({ "git", "pull", "--ff-only" }, { cwd = REX_DIR, timeout = 30 })
     rex.client.queue("client.config.reload")
     return { output = out }
   end,
 }
 
--- For trying a change before it is committed: copies the devbox's live Rex
--- config over this machine's copy. The ssh name is kept outside the dotfiles,
--- because it differs per machine.
+-- Config that doesn't belong in the dotfiles, such as work-specific actions,
+-- lives in ~/.config/rex-work/init.lua on the devbox. This action copies that
+-- folder to this machine. The ssh name is kept outside the dotfiles, because
+-- it differs per machine.
+local WORK_DIR = HOME .. "/.config/rex-work"
 local DEVBOX_FILE = HOME .. "/.config/rex-devbox"
 
 rex.action{
   name = "sync_rex_from_devbox",
   title = "Sync Rex Config from Devbox",
-  description = "Copy the devbox's uncommitted Rex config here and reload. Pull Dotfiles undoes it.",
+  description = "Copy ~/.config/rex-work from the devbox here and reload.",
   category = "Dotfiles",
   run = function(ctx, args)
     if HOME:match("^/home/") then error("Run this from the Mac", 0) end
@@ -61,10 +67,16 @@ rex.action{
       if host == nil or host == "" then return end
       f = assert(io.open(DEVBOX_FILE, "w")); f:write(host, "\n"); f:close()
     end
-    run({ "scp", "-q", host .. ":.config/rex/*.lua", REX_DIR .. "/" }, { timeout = 30 })
+    run({ "mkdir", "-p", WORK_DIR })
+    run({ "scp", "-q", host .. ":.config/rex-work/*.lua", WORK_DIR .. "/" }, { timeout = 30 })
     rex.client.queue("client.config.reload")
     return { host = host }
   end,
 }
 
-require("projects")
+local work = WORK_DIR .. "/init.lua"
+local f = io.open(work, "r")
+if f then
+  f:close()
+  dofile(work)
+end
